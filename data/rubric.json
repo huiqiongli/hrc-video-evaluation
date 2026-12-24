@@ -1,0 +1,145 @@
+{
+ "intro": "In this task, you will evaluate short human-robot collaboration videos. Please be strict and impartial. Score each video according to the rubric.\n\nFor each video, you are given:\n- The starting image. The first frame of the video is this image.\n- The instruction the video is supposed to depict.\n- The video, about 5 seconds long. It has no sound.\n\nHow to evaluate each video:\n1. Read the instruction.\n2. Watch the whole video once at normal speed.\n3. Replay it as many times as you need. Pause or step through frames to check details such as hands, the gripper, and the objects being handled.\n4. Score each of the nine evaluation criteria independently on a scale of 1 to 5 according to its specific rubric. Choose the score whose description best matches what you see.\n\nJudge only what is visible in the video. Do not search for information online or use AI tools.",
+ "dims": [
+  {
+   "id": "1.1",
+   "name": "Frame Fidelity",
+   "group": "1 Visual and Temporal Quality",
+   "scope": [
+    "Single-frame image quality: blur, noise, distortion, color blocks.",
+    "Blurring/mosaics applied to sensitive content such as faces, and effects that naturally occur in real footage or rendering, do not count as problems."
+   ],
+   "levels": {
+    "1": "Blurred or distorted most of the time; what is happening cannot be made out.",
+    "2": "Artifacts noticeable at a glance occur repeatedly, in multiple locations, or persist over time; details of the hands, gripper, or task objects sometimes cannot be reliably discerned.",
+    "3": "A single artifact noticeable at a glance (e.g., a hand or object briefly appears smeared, or a local color block appears), after which the affected region quickly returns to normal.",
+    "4": "Only minor artifacts that require close inspection to notice (e.g., a small blurry patch in the background, garbled distant text).",
+    "5": "Clear throughout; no artifacts can be found even on close inspection."
+   }
+  },
+  {
+   "id": "1.2",
+   "name": "Temporal Stability",
+   "group": "1 Visual and Temporal Quality",
+   "scope": [
+    "Unintended flicker, jitter, and abrupt visual jumps in the overall image or large regions.",
+    "Examples: brightness, color, or texture flickering or changing back and forth; unexplained jitter of a normally static background or tabletop; sudden cuts or abrupt viewpoint changes."
+   ],
+   "levels": {
+    "1": "Flicker or jitter runs through most of the video, or there are multiple visual jumps; the visual sequence is discontinuous.",
+    "2": "Flicker or jitter noticeable at a glance occurs repeatedly, in multiple locations, or persists over time; or there is one visual jump (a sudden cut or abrupt viewpoint change).",
+    "3": "One instance of flicker or jitter noticeable at a glance that quickly recovers.",
+    "4": "Only slight flicker or jitter that requires pausing or frame-by-frame comparison to notice.",
+    "5": "Smooth and coherent throughout."
+   }
+  },
+  {
+   "id": "2.1",
+   "name": "Object Consistency",
+   "group": "2 Physical Plausibility",
+   "scope": [
+    "Whether objects remain consistent over time: whether any appear out of nowhere, disappear, or change in number, and whether their shape or appearance changes for no apparent reason.",
+    "Assess unexplained changes in object identity, number, shape, or appearance; reasonable action-induced changes and normal occlusion or out-of-frame movement are valid.",
+    "Key objects: objects mentioned in the instruction, and objects touched or manipulated by the human or the robot.",
+    "Non-key objects: items in the background or on the tabletop that are unrelated to the task."
+   ],
+   "levels": {
+    "1": "A key object disappears without a plausible explanation and never reappears, an extra key object appears out of nowhere, the number of key objects changes without a plausible explanation, or a key object turns into a different object.",
+    "2": "The shape, size, or color of a key object clearly changes without a plausible explanation and does not recover (it is still recognizable as the same object); or obvious unexplained changes occur repeatedly or in multiple locations.",
+    "3": "A single obvious unexplained change: a non-key object appears or disappears, or a key object is briefly deformed or briefly vanishes and then returns to normal.",
+    "4": "Only changes that require close inspection to notice (e.g., texture drift on small background items, slight color deviation of an object).",
+    "5": "All objects maintain consistent identity, number, shape, and appearance throughout, except for changes reasonably explained by the actions or normal occlusion or movement into or out of view."
+   }
+  },
+  {
+   "id": "2.2",
+   "name": "Contact Plausibility",
+   "group": "2 Physical Plausibility",
+   "scope": [
+    "Physical plausibility of interactions between objects, hands, grippers, and the tabletop, including interpenetration, unsupported floating, and motion without a plausible cause (e.g., contact, support, gravity, or momentum)."
+   ],
+   "levels": {
+    "1": "An object moves a noticeable distance or flies away on its own without a plausible physical cause, a grasped object is completely detached from the hand or gripper while still behaving as if held, or there is prolonged severe interpenetration.",
+    "2": "Physical interpenetration, unsupported floating, or misalignment noticeable at a glance occurs repeatedly, in multiple locations, or persists over time; or a grasped object clearly lags behind the hand or gripper.",
+    "3": "A single instance of physical interpenetration, unsupported floating, or misalignment noticeable at a glance that is quickly resolved.",
+    "4": "Only imperfect contact that requires close inspection to notice (e.g., fingertips slightly overlapping an object's edge, an object slipping slightly).",
+    "5": "No physical interpenetration or unsupported floating; all observed object motion has a plausible explanation, such as contact, support, gravity, or momentum."
+   }
+  },
+  {
+   "id": "3.1",
+   "name": "Robot Body",
+   "group": "3 Agent Structural Plausibility",
+   "scope": [
+    "Consistency of the robot's visible joint and end-effector structure and appearance, and physical and kinematic feasibility of its motion."
+   ],
+   "levels": {
+    "1": "Severe structural errors that do not recover (joints bending abnormally or breaking apart, the number of joints or grippers changing), or an extra robot arm appears out of nowhere or a robot arm disappears entirely.",
+    "2": "Structural errors or abnormal motion noticeable at a glance occur repeatedly, in multiple locations, or persist over time (e.g., the base keeps drifting).",
+    "3": "One problem noticeable at a glance (a link or gripper briefly deforms) that quickly recovers.",
+    "4": "Only problems that require close inspection to notice (slight drift in appearance details such as color, cables, or markings, or slight jitter).",
+    "5": "Appearance and structure are consistent throughout, and the motion is continuous and feasible."
+   }
+  },
+  {
+   "id": "3.2",
+   "name": "Human Body",
+   "group": "3 Agent Structural Plausibility",
+   "scope": [
+    "Anatomical plausibility of visible limbs and fingers, and physical feasibility of their motion."
+   ],
+   "levels": {
+    "1": "Limbs or fingers are severely malformed and do not recover (extra fingers, missing fingers, or twisting), or an extra limb or person appears out of nowhere or a limb or person disappears entirely.",
+    "2": "Malformations or abnormal motion noticeable at a glance occur repeatedly, in multiple locations, or persist over time.",
+    "3": "One problem noticeable at a glance (the brief appearance of extra, missing, or fused fingers, or one instance of foot sliding or a sudden joint change) that quickly recovers.",
+    "4": "Only problems that require close inspection to notice (fingers slightly fused in a few frames, knuckles looking slightly unnatural).",
+    "5": "Structure is correct and motion is coherent."
+   }
+  },
+  {
+   "id": "4.1",
+   "name": "Mutual Responsiveness",
+   "group": "4 Collaborative Interaction Quality",
+   "scope": [
+    "Whether the instruction-required collaborative actions are mutually responsive, including actions directed at the other party or the object held by the other party, and adjustments to the other party's position or actions."
+   ],
+   "levels": {
+    "1": "The two parties act entirely on their own; no connection can be seen.",
+    "2": "Only a few actions are connected; most of the time each party acts on its own.",
+    "3": "Most actions are connected, but one action clearly fails to take the other party into account (e.g., moving toward a place where the other party is not).",
+    "4": "The actions are connected; only occasional actions that require coordination are not clearly related to the other party.",
+    "5": "The two parties' actions are connected throughout; every action that requires coordination clearly takes the other party's position and actions into account."
+   }
+  },
+  {
+   "id": "4.2",
+   "name": "Temporal Alignment",
+   "group": "4 Collaborative Interaction Quality",
+   "scope": [
+    "Based on the requirements of the instruction, whether the two parties' actions are aligned in time: whether actions that should happen simultaneously do so, and whether the order and intervals of actions that should happen in sequence are correct."
+   ],
+   "levels": {
+    "1": "Timing is severely misaligned: most actions that require coordination are mistimed; the sequence is reversed relative to the instruction; or there is no temporal coordination between the two parties.",
+    "2": "Timing problems noticeable at a glance occur repeatedly, in multiple locations, or persist over time.",
+    "3": "One timing problem noticeable at a glance (a clear pause, or one party acting too early or too late).",
+    "4": "The timing between actions is accurate, with only small pauses or slight asynchrony that require close inspection to notice.",
+    "5": "The timing between actions is accurate and smooth; both synchrony and order meet the requirements of the instruction."
+   }
+  },
+  {
+   "id": "4.3",
+   "name": "Task Completion",
+   "group": "4 Collaborative Interaction Quality",
+   "scope": [
+    "Whether the designated parties (human or robot) complete the required steps and achieve the instruction-defined goal, including the essential actions and role assignments."
+   ],
+   "levels": {
+    "1": "The task is essentially not performed, or what is done is unrelated to the instruction.",
+    "2": "Only some of the steps required by the instruction are completed (no matter how many); the goal is not achieved.",
+    "3": "The main goal is achieved, but secondary steps required by the instruction are missing, or the goal is not maintained until the end after being achieved.",
+    "4": "The goal is achieved; only the result is slightly imperfect, or secondary details deviate from those mentioned in the instruction.",
+    "5": "All steps required by the instruction are completed by the designated parties, and the goal is achieved and maintained until the end."
+   }
+  }
+ ]
+}

@@ -1,0 +1,145 @@
+"use strict";
+(async () => {
+  const C = window.STUDY, app = document.getElementById("app"), q = new URLSearchParams(location.search);
+  const pid = q.get("PROLIFIC_PID") || "", study = q.get("STUDY_ID") || "", session = q.get("SESSION_ID") || "";
+  const n = Number(q.get("group")), group = "group_" + String(n).padStart(2, "0"), demo = !C.ENDPOINT;
+  const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+  const page = (...kids) => { app.replaceChildren(el("section", { className: "page" }, ...kids)); scrollTo(0, 0); };
+  const stop = (t, m) => page(el("h1", {}, t), el("p", {}, m));
+
+  if (demo) {
+    const b = document.getElementById("banner"); b.hidden = false;
+    b.textContent = "Preview mode: ratings are kept in this browser only and are not submitted.";
+  }
+  if (!Number.isInteger(n) || n < 1 || n > 10) {
+    if (demo) return page(el("h1", {}, "Choose a group to preview"), ...Array.from({ length: 10 }, (_, k) => el("p", {}, el("a", { href: `?group=${k + 1}` }, `Group ${k + 1}`))));
+    return stop("This link is incomplete", "Please open the study again from Prolific.");
+  }
+  if (!demo && !(pid && session)) return stop("This link is incomplete", "Please open the study again from Prolific.");
+
+  let tasks, rubric;
+  try {
+    const get = async u => { const r = await fetch(u, { cache: "no-cache" }); if (!r.ok) throw new Error(u); return r.json(); };
+    [tasks, rubric] = await Promise.all([get(`data/${group}.json`), get("data/rubric.json")]);
+  } catch { return stop("The study could not be loaded", "Please check your connection and reload the page."); }
+
+  // ---- 本机进度：关掉网页再打开同一链接可以继续 ----
+  const KEY = `study1:${pid || "preview"}:${session}:${group}`;
+  let S = { i: 0, started: false, answers: {}, queue: [], breaks: [] };
+  try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { }
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
+
+  // ---- 上传：逐条发送，失败自动重试 ----
+  async function post(data) {
+    const r = await fetch(C.ENDPOINT, { method: "POST", body: JSON.stringify(data), redirect: "follow" });  // 不设请求头，避免跨域预检
+    const j = await r.json(); if (!j.ok) throw new Error(j.error || "rejected"); return j;
+  }
+  let sending = null;
+  const flush = () => sending ||= (async () => {
+    try {
+      while (S.queue.length) { if (!demo) await post(S.queue[0]); S.queue.shift(); save(); }
+      return true;
+    } catch { return false; } finally { sending = null; }
+  })();
+  setInterval(() => { if (S.queue.length) flush(); }, 15000);
+
+  const rubricList = () => {
+    const d = el("dl", { className: "rub" }); let g;
+    for (const c of rubric.dims) {
+      if (c.group !== g) d.append(el("h2", {}, g = c.group));
+      d.append(el("dt", {}, `${c.id} ${c.name}`), el("dd", {}, el("p", { className: "scope" }, c.scope.join("\n")), ...Object.entries(c.levels).map(([k, v]) => el("div", {}, el("b", {}, `${k}  `), v))));
+    }
+    return d;
+  };
+
+  function intro() {
+    const go = el("button", { className: "main", onclick: () => { S.started = true; save(); show(); } }, S.started ? "Continue" : "I have read the guide. Start");
+    page(el("h1", {}, "Video rating study"),
+      el("p", {}, `You will rate ${tasks.length} videos. The study takes about ${C.MINUTES}. You may take short breaks. Your progress is saved in this browser, so if the page closes, open the same link again on the same computer to continue.`),
+      el("h2", {}, "Instructions"), el("div", { className: "pre" }, rubric.intro), rubricList(), el("p", {}, el("br"), go));
+  }
+
+  function rest(next) {
+    page(el("h1", {}, "Time for a short break"), el("p", {}, `You have rated ${S.i} of ${tasks.length} videos. Rest your eyes for a few minutes if you like, then continue.`), el("button", { className: "main", onclick: next }, "Continue"));
+  }
+
+  function show() {
+    if (S.i >= tasks.length) return finish();
+    if (S.i && S.i % C.BREAK_EVERY === 0 && !S.breaks.includes(S.i)) return rest(() => { S.breaks.push(S.i); save(); show(); });
+    const t = tasks[S.i], idx = S.i, a = S.answers[t.key] || {}, scores = { ...(a.scores || {}) };
+    let watched = !!a.scores, plays = 0, fails = 0, active = 0, tick = Date.now();
+    const timer = setInterval(() => { const now = Date.now(); if (!document.hidden) active += Math.min(now - tick, 2000); tick = now; }, 1000);
+
+    const v = el("video", { src: t.video, controls: true, playsInline: true, muted: true, preload: "auto" });
+    v.setAttribute("controlslist", "nodownload noremoteplayback"); v.disablePictureInPicture = true;
+    const time = el("span", { className: "time" }), errBox = el("div");
+    const step = d => { v.pause(); v.currentTime = Math.min(Math.max(0, v.currentTime + d / t.fps), v.duration || 0); };
+    const slow = el("button", { type: "button", onclick: () => { const s = v.playbackRate === 1; v.playbackRate = s ? .5 : 1; slow.setAttribute("aria-pressed", s); } }, "Half speed"); slow.setAttribute("aria-pressed", "false");
+    v.ontimeupdate = v.onseeked = v.onloadedmetadata = () => { time.textContent = `${v.currentTime.toFixed(2)} / ${(v.duration || 0).toFixed(2)} s`; };
+    v.onended = () => { plays++; watched = true; update(); };
+    v.onerror = () => {
+      fails++;
+      const box = el("div", { className: "err" }, "The video did not load. ", el("button", { type: "button", onclick: () => { errBox.replaceChildren(); v.src = t.video + "?r=" + Date.now(); v.load(); } }, "Reload video"));
+      if (fails > 2) box.append(" ", el("button", { type: "button", onclick: () => submit(true) }, "Skip this video"));
+      errBox.replaceChildren(box);
+    };
+
+    const right = el("div"), cards = {}; let g;
+    for (const c of rubric.dims) {
+      if (c.group !== g) right.append(el("div", { className: "grp" }, g = c.group));
+      const f = el("fieldset", {}, el("legend", {}, `${c.id} ${c.name}`), el("p", { className: "scope" }, c.scope.join("\n")));
+      for (const [k, txt] of Object.entries(c.levels)) {
+        const r = el("input", { type: "radio", name: "d" + c.id, value: k, checked: scores[c.id] === Number(k), onchange: () => { scores[c.id] = Number(k); f.className = "done"; update(); } });
+        f.append(el("label", { className: "lv" }, r, el("b", {}, k), el("span", {}, txt)));
+      }
+      if (scores[c.id]) f.className = "done";
+      cards[c.id] = f; right.append(f);
+    }
+    const msg = el("span", { className: "msg" });
+    const next = el("button", { className: "main", onclick: () => {
+      const miss = rubric.dims.filter(c => !scores[c.id]);
+      if (miss.length) { miss.forEach(c => cards[c.id].className = "miss"); return cards[miss[0].id].scrollIntoView({ block: "center" }); }
+      if (!watched) { v.scrollIntoView({ block: "center" }); return; }
+      submit(false);
+    } }, idx + 1 === tasks.length ? "Finish" : "Next video");
+    const back = el("button", { disabled: idx === 0, onclick: () => { leave(); S.i--; save(); show(); } }, "Back");
+    function update() {
+      const left = rubric.dims.filter(c => !scores[c.id]).length;
+      msg.textContent = !watched ? "Watch the whole video first" : left ? `${left} of 9 scores left` : "Ready";
+    }
+    const leave = () => { clearInterval(timer); v.pause(); v.onerror = null; v.removeAttribute("src"); v.load(); };
+    function submit(skipped) {
+      const rec = { type: "rating", pid, study, session, group, index: idx + 1, key: t.key, scores: skipped ? {} : scores, skipped, plays, seconds: Math.round(active / 1000), time: new Date().toISOString() };
+      S.answers[t.key] = rec; S.queue.push(rec); S.i = idx + 1; save(); leave(); flush(); show();
+    }
+    app.replaceChildren(el("div", { className: "work" },
+      el("div", { className: "left" },
+        el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction), v,
+        el("div", { className: "ctl" }, el("button", { type: "button", onclick: () => { v.currentTime = 0; v.play(); } }, "Replay"), el("button", { type: "button", onclick: () => step(-1) }, "Previous frame"), el("button", { type: "button", onclick: () => step(1) }, "Next frame"), slow, time),
+        errBox, el("div", { className: "start" }, el("img", { src: t.image, alt: "Starting image" }), "Starting image")),
+      right),
+      el("div", { className: "bar" }, back, el("progress", { max: tasks.length, value: idx }), el("span", { className: "msg" }, `Video ${idx + 1} of ${tasks.length}`), msg, next));
+    update(); scrollTo(0, 0);
+    if (tasks[idx + 1]) { const p = el("video", { preload: "auto", muted: true, src: tasks[idx + 1].video }); show.pre = p; }  // 预先加载下一个
+  }
+
+  async function finish() {
+    page(el("h1", {}, "Submitting your ratings…"), el("p", {}, "Please keep this page open."));
+    if (demo) {
+      const blob = new Blob([JSON.stringify(Object.values(S.answers), null, 1)], { type: "application/json" });
+      return page(el("h1", {}, "End of the preview"), el("p", {}, "Nothing was submitted."), el("p", {}, el("a", { href: URL.createObjectURL(blob), download: `${group}.json` }, "Download the ratings"), " "), el("button", { onclick: () => { localStorage.removeItem(KEY); location.reload(); } }, "Start over"));
+    }
+    const retry = m => page(el("h1", {}, "Your ratings are not submitted yet"), el("p", {}, m), el("button", { className: "main", onclick: finish }, "Try again"));
+    if (!await flush()) return retry("Please check your connection and try again. Your ratings are saved in this browser.");
+    try {
+      const r = await post({ type: "finish", pid, study, session, group });
+      if (r.missing && r.missing.length) {  // 服务器缺哪条就补发哪条
+        S.queue = r.missing.map(k => S.answers[tasks[k - 1].key]).filter(Boolean); save();
+        return retry("Some ratings did not arrive. Please try again.");
+      }
+      const url = "https://app.prolific.com/submissions/complete?cc=" + encodeURIComponent(r.code);
+      page(el("h1", {}, "Thank you"), el("p", {}, "All your ratings have been saved. Use the button below to complete the study on Prolific."), el("p", {}, "Completion code: ", el("b", {}, r.code)), el("p", {}, el("a", { href: url }, "Return to Prolific")));
+    } catch { retry("Please check your connection and try again. Your ratings are saved in this browser."); }
+  }
+  intro();
+})();
