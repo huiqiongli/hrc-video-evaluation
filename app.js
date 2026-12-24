@@ -60,12 +60,14 @@
     }
     return el("div", { className: "guide" }, nav, list);
   };
-  // 把说明文字排成段落和列表，文字不变
-  const steps = () => rubric.intro.split(/\n\s*\n/).map(b => {
-    const [h, ...rest] = b.split("\n"); if (!rest.length) return el("p", {}, h);
-    const num = /^\d+\. /.test(rest[0]);
-    return el("section", {}, el("h3", {}, h), el(num ? "ol" : "ul", {}, ...rest.map(x => el("li", {}, x.replace(/^(\d+\.|-) /, "")))));
+  // 说明文字按 Prolific 的写法分成“任务介绍”和“任务步骤”，文字不变
+  const blocks = rubric.intro.split(/\n\s*\n/).map(b => {
+    const [h, ...rest] = b.split("\n"); if (!rest.length) return { text: h };
+    return { head: h, num: /^\d+\. /.test(rest[0]), items: rest.map(x => x.replace(/^(\d+\.|-) /, "")) };
   });
+  const block = b => b.text ? el("p", {}, b.text) : el("div", {}, el("p", { className: "lead" }, b.head), el(b.num ? "ol" : "ul", {}, ...b.items.map(x => el("li", {}, x))));
+  const cut = blocks.findIndex(b => b.num);
+  const rows = (...kv) => el("dl", { className: "facts2" }, ...kv.flatMap(([k, v]) => [el("dt", {}, k), el("dd", {}, v)]));
 
   function intro() {
     const again = S.started, begin = t => el("button", { className: "main", onclick: () => { S.started = true; save(); show(); } }, t);
@@ -73,8 +75,16 @@
     const facts = el("div", { className: "facts" }, fact(String(tasks.length), "videos"), fact("5 s", "each, no sound"), fact("9", "scores per video"), fact(C.MINUTES, "in total, with breaks"));
     app.replaceChildren(el("div", { className: "home" },
       hero(facts, again ? el("p", { className: "go" }, begin("Continue"), el("span", {}, `${Math.min(S.i, tasks.length)} of ${tasks.length} videos rated`)) : el("p", { className: "go" }, el("a", { className: "main", href: "#how" }, "Read the guide first"))),
-      el("section", { className: "how", id: "how" }, el("h2", {}, "How it works"), el("div", { className: "cols" }, ...steps()),
-        el("p", { className: "note" }, "Your progress is saved in this browser. If the page closes, open the same link again on the same computer to continue.")),
+      el("section", { className: "how", id: "how" },
+        el("div", { className: "cols" },
+          el("div", {}, el("h2", {}, "Task introduction"), ...blocks.slice(0, cut).map(block)),
+          el("div", {}, el("h2", {}, "Task steps"), ...blocks.slice(cut).map(block))),
+        el("div", { className: "part" }, el("h2", {}, "Taking part"), rows(
+          ["Your Prolific ID", pid || "Filled in automatically when you open the study from Prolific"],
+          ["Breaks", "You may take short breaks. Your progress is saved in this browser. If the page closes, open the study again from Prolific on the same computer to continue."],
+          ["Completing the study", "After the last video, a button takes you back to Prolific and records your completion code."],
+          ["Stopping early", "You may stop at any time. Close this page and choose “Stop Without Completing” on Prolific."],
+          ["Questions or problems", "Send the researcher a message on Prolific."]))),
       el("section", {}, el("h2", {}, "Scoring guide"), el("p", { className: "sub" }, "The same guide is shown next to every video, so you do not need to memorize it."), guide()),
       ...(again ? [] : [el("footer", {}, begin("I have read the guide. Start"))])));
     scrollTo(0, 0);
