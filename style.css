@@ -10,7 +10,7 @@ h1{font-size:26px;margin:0 0 12px}h2{font-size:20px;margin:28px 0 8px}
 #banner{background:var(--warnbg);color:var(--warn);padding:8px 20px;text-align:center;font-size:14px}
 .page{max-width:860px;margin:32px auto;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px}
 .page .pre{white-space:pre-wrap}
-.work{display:grid;--w:min(58vw,max(400px,calc((100vh - 312px)*8/9)));grid-template-columns:var(--w) minmax(0,1fr);gap:24px;max-width:1800px;margin:0 auto;padding:16px 24px 90px}
+.work{display:grid;--w:min(58vw,max(400px,calc((100vh - 312px)*8/9)));grid-template-columns:var(--w) 24px minmax(0,1fr);gap:0;max-width:1800px;margin:0 auto;padding:16px 24px 90px}
 .left{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 100px);overflow:auto}
 .instr{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--main);border-radius:8px;padding:10px 14px;margin-bottom:12px;font-size:17px}
 .instr small{display:block;color:var(--soft)}
@@ -57,5 +57,8 @@ article{background:#fff;border-radius:12px;padding:22px 26px;margin-bottom:14px;
 .home footer{margin-top:36px;text-align:center}.home footer .main{font-size:18px;padding:14px 32px}
 @media(max-width:900px){.hero,.guide,.cols,.facts2{grid-template-columns:1fr}.toc{display:none}.hero{gap:28px;min-height:0}.home{padding:24px 18px 48px}.how{padding:24px 20px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
-@media(max-width:900px){.work{grid-template-columns:1fr}.left{position:static;max-height:none}}
+@media(max-width:900px){.work{grid-template-columns:minmax(0,1fr);gap:20px}.split{display:none}.left{position:static;max-height:none}}
 @media(max-height:820px){.instr{font-size:15px;line-height:1.35;padding:6px 12px;margin-bottom:8px}.instr small{display:none}.start{margin-bottom:6px}}
+.split{position:sticky;top:16px;height:calc(100vh - 100px);cursor:col-resize;touch-action:none;display:grid;place-items:center;border-radius:6px}
+.split::before{content:"";width:4px;height:64px;border-radius:2px;background:#a9bcb9}.split:hover::before,.resizing .split::before{background:var(--main);height:120px}
+.resizing{cursor:col-resize;user-select:none}.resizing video{pointer-events:none}

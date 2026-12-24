@@ -94,6 +94,30 @@
     page(el("h1", {}, "Time for a short break"), el("p", {}, `You have rated ${S.i} of ${tasks.length} videos. Rest your eyes for a few minutes if you like, then continue.`), el("button", { className: "main", onclick: next }, "Continue"));
   }
 
+  // ---- 左右两栏之间的分隔条：拖动或用方向键调整，双击恢复默认；比例存在本机 ----
+  const SPLIT = "study1:split";
+  function splitter(work) {
+    const bar = el("div", { className: "split", tabIndex: 0, title: "Drag to resize. Double-click to reset." });
+    for (const [k, v] of [["role", "separator"], ["aria-orientation", "vertical"], ["aria-label", "Resize columns"], ["aria-valuemin", 25], ["aria-valuemax", 75]]) bar.setAttribute(k, v);
+    const inner = () => { const c = getComputedStyle(work); return work.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); };
+    const now = () => work.firstElementChild.getBoundingClientRect().width / inner() * 100;
+    const set = (v, keep) => {
+      if (v == null) { work.style.removeProperty("--w"); if (keep) localStorage.removeItem(SPLIT); }
+      else { v = Math.min(75, Math.max(25, v)); work.style.setProperty("--w", v.toFixed(2) + "%"); if (keep) localStorage.setItem(SPLIT, v.toFixed(2)); }
+      requestAnimationFrame(() => bar.setAttribute("aria-valuenow", Math.round(now())));
+    };
+    bar.onpointerdown = e => {
+      if (e.button) return; e.preventDefault(); bar.focus({ preventScroll: true }); bar.setPointerCapture(e.pointerId);
+      const x = e.clientX, w = now(), total = inner(); let last = null; document.body.classList.add("resizing");
+      bar.onpointermove = m => set(last = w + (m.clientX - x) / total * 100);
+      bar.onpointerup = bar.onpointercancel = () => { bar.onpointermove = bar.onpointerup = bar.onpointercancel = null; document.body.classList.remove("resizing"); if (last !== null) set(last, true); };
+    };
+    bar.ondblclick = () => set(null, true);
+    bar.onkeydown = e => { const d = { ArrowLeft: -2, ArrowRight: 2 }[e.key]; if (d) { e.preventDefault(); set(now() + d, true); } };
+    const old = parseFloat(localStorage.getItem(SPLIT)); set(Number.isFinite(old) ? old : null);
+    return bar;
+  }
+
   function show() {
     if (S.i >= tasks.length) return finish();
     if (S.i && S.i % C.BREAK_EVERY === 0 && !S.breaks.includes(S.i)) return rest(() => { S.breaks.push(S.i); save(); show(); });
@@ -143,7 +167,7 @@
       const rec = { type: "rating", pid, study, session, group, index: idx + 1, key: t.key, scores: skipped ? {} : scores, skipped, plays, seconds: Math.round(active / 1000), time: new Date().toISOString() };
       S.answers[t.key] = rec; S.queue.push(rec); S.i = idx + 1; save(); leave(); flush(); show();
     }
-    app.replaceChildren(el("div", { className: "work" },
+    const work = el("div", { className: "work" },
       el("div", { className: "left" },
         el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction),
         el("p", { className: "cap" }, "Starting image", el("span", {}, "First frame of the video")),
@@ -151,8 +175,9 @@
         el("p", { className: "cap" }, "Video to rate"), v,
         el("div", { className: "ctl" }, el("button", { type: "button", onclick: () => { v.currentTime = 0; v.play(); } }, "Replay"), el("button", { type: "button", onclick: () => step(-1) }, "− 1 frame"), el("button", { type: "button", onclick: () => step(1) }, "+ 1 frame"), slow, time),
         errBox),
-      right),
-      el("div", { className: "bar" }, back, el("progress", { max: tasks.length, value: idx }), el("span", { className: "msg" }, `Video ${idx + 1} of ${tasks.length}`), msg, next));
+      right);
+    app.replaceChildren(work, el("div", { className: "bar" }, back, el("progress", { max: tasks.length, value: idx }), el("span", { className: "msg" }, `Video ${idx + 1} of ${tasks.length}`), msg, next));
+    right.before(splitter(work));
     update(); scrollTo(0, 0);
     if (tasks[idx + 1]) { const p = el("video", { preload: "auto", muted: true, src: tasks[idx + 1].video }); show.pre = p; }  // 预先加载下一个
   }
