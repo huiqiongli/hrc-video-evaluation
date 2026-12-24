@@ -146,9 +146,10 @@
     app.replaceChildren(el("div", { className: "work" },
       el("div", { className: "left" },
         el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction),
-        el("figure", { className: "start" }, el("img", { src: t.image, alt: "Starting image" }), el("figcaption", {}, el("b", {}, "Starting image"), "The video starts from this image (its first frame).")),
+        el("p", { className: "cap" }, "Starting image", el("span", {}, "First frame of the video")),
+        el("div", { className: "start" }, el("img", { src: t.image, alt: "Starting image" })),
         el("p", { className: "cap" }, "Video to rate"), v,
-        el("div", { className: "ctl" }, el("button", { type: "button", onclick: () => { v.currentTime = 0; v.play(); } }, "Replay"), el("button", { type: "button", onclick: () => step(-1) }, "Previous frame"), el("button", { type: "button", onclick: () => step(1) }, "Next frame"), slow, time),
+        el("div", { className: "ctl" }, el("button", { type: "button", onclick: () => { v.currentTime = 0; v.play(); } }, "Replay"), el("button", { type: "button", onclick: () => step(-1) }, "− 1 frame"), el("button", { type: "button", onclick: () => step(1) }, "+ 1 frame"), slow, time),
         errBox),
       right),
       el("div", { className: "bar" }, back, el("progress", { max: tasks.length, value: idx }), el("span", { className: "msg" }, `Video ${idx + 1} of ${tasks.length}`), msg, next));
