@@ -11,8 +11,14 @@
     const b = document.getElementById("banner"); b.hidden = false;
     b.textContent = "Preview mode: ratings are kept in this browser only and are not submitted.";
   }
+  const TITLE = "Human–Robot Collaboration Video Evaluation";
+  // 首页上方：左边文字，右边五类场景的图
+  const hero = (...kids) => el("header", { className: "hero" },
+    el("div", { className: "htext" }, el("h1", {}, TITLE), el("p", { className: "lede" }, "Watch short videos of people and robots working together, and score how well each one is done."), ...kids),
+    el("div", { className: "mosaic" }, ...[1, 2, 3, 4, 5].map(k => el("img", { src: `img/${k}.jpg`, alt: "" }))));
+
   if (!Number.isInteger(n) || n < 1 || n > 10) {
-    if (demo) return page(el("h1", {}, "Choose a group to preview"), ...Array.from({ length: 10 }, (_, k) => el("p", {}, el("a", { href: `?group=${k + 1}` }, `Group ${k + 1}`))));
+    if (demo) return app.replaceChildren(el("div", { className: "home" }, hero(el("p", { className: "label" }, "Choose a group to preview"), el("nav", { className: "groups" }, ...Array.from({ length: 10 }, (_, k) => el("a", { href: `?group=${k + 1}`, ariaLabel: `Group ${k + 1}` }, String(k + 1)))))));
     return stop("This link is incomplete", "Please open the study again from Prolific.");
   }
   if (!demo && !(pid && session)) return stop("This link is incomplete", "Please open the study again from Prolific.");
@@ -43,20 +49,35 @@
   })();
   setInterval(() => { if (S.queue.length) flush(); }, 15000);
 
-  const rubricList = () => {
-    const d = el("dl", { className: "rub" }); let g;
+  const slug = c => "c" + c.id.replace(".", "-");
+  const guide = () => {
+    const nav = el("nav", { className: "toc" }), list = el("div"); let g;
     for (const c of rubric.dims) {
-      if (c.group !== g) d.append(el("h2", {}, g = c.group));
-      d.append(el("dt", {}, `${c.id} ${c.name}`), el("dd", {}, el("p", { className: "scope" }, c.scope.join("\n")), ...Object.entries(c.levels).map(([k, v]) => el("div", {}, el("b", {}, `${k}  `), v))));
+      if (c.group !== g) { g = c.group; nav.append(el("p", {}, g)); list.append(el("h3", {}, g)); }
+      nav.append(el("a", { href: "#" + slug(c) }, `${c.id} ${c.name}`));
+      list.append(el("article", { id: slug(c) }, el("h4", {}, `${c.id} ${c.name}`), el("p", { className: "scope" }, c.scope.join("\n")),
+        el("ol", { className: "levels" }, ...Object.entries(c.levels).map(([k, v]) => el("li", {}, el("b", {}, k), el("span", {}, v))))));
     }
-    return d;
+    return el("div", { className: "guide" }, nav, list);
   };
+  // 把说明文字排成段落和列表，文字不变
+  const steps = () => rubric.intro.split(/\n\s*\n/).map(b => {
+    const [h, ...rest] = b.split("\n"); if (!rest.length) return el("p", {}, h);
+    const num = /^\d+\. /.test(rest[0]);
+    return el("section", {}, el("h3", {}, h), el(num ? "ol" : "ul", {}, ...rest.map(x => el("li", {}, x.replace(/^(\d+\.|-) /, "")))));
+  });
 
   function intro() {
-    const go = el("button", { className: "main", onclick: () => { S.started = true; save(); show(); } }, S.started ? "Continue" : "I have read the guide. Start");
-    page(el("h1", {}, "Video rating study"),
-      el("p", {}, `You will rate ${tasks.length} videos. The study takes about ${C.MINUTES}. You may take short breaks. Your progress is saved in this browser, so if the page closes, open the same link again on the same computer to continue.`),
-      el("h2", {}, "Instructions"), el("div", { className: "pre" }, rubric.intro), rubricList(), el("p", {}, el("br"), go));
+    const again = S.started, begin = t => el("button", { className: "main", onclick: () => { S.started = true; save(); show(); } }, t);
+    const fact = (a, b) => el("div", {}, el("b", {}, a), el("span", {}, b));
+    const facts = el("div", { className: "facts" }, fact(String(tasks.length), "videos"), fact("5 s", "each, no sound"), fact("9", "scores per video"), fact(C.MINUTES, "in total, with breaks"));
+    app.replaceChildren(el("div", { className: "home" },
+      hero(facts, again ? el("p", { className: "go" }, begin("Continue"), el("span", {}, `${Math.min(S.i, tasks.length)} of ${tasks.length} videos rated`)) : el("p", { className: "go" }, el("a", { className: "main", href: "#how" }, "Read the guide first"))),
+      el("section", { className: "how", id: "how" }, el("h2", {}, "How it works"), el("div", { className: "cols" }, ...steps()),
+        el("p", { className: "note" }, "Your progress is saved in this browser. If the page closes, open the same link again on the same computer to continue.")),
+      el("section", {}, el("h2", {}, "Scoring guide"), el("p", { className: "sub" }, "The same guide is shown next to every video, so you do not need to memorize it."), guide()),
+      ...(again ? [] : [el("footer", {}, begin("I have read the guide. Start"))])));
+    scrollTo(0, 0);
   }
 
   function rest(next) {
@@ -114,9 +135,11 @@
     }
     app.replaceChildren(el("div", { className: "work" },
       el("div", { className: "left" },
-        el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction), v,
+        el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction),
+        el("figure", { className: "start" }, el("img", { src: t.image, alt: "Starting image" }), el("figcaption", {}, el("b", {}, "Starting image"), "The video starts from this image (its first frame).")),
+        el("p", { className: "cap" }, "Video to rate"), v,
         el("div", { className: "ctl" }, el("button", { type: "button", onclick: () => { v.currentTime = 0; v.play(); } }, "Replay"), el("button", { type: "button", onclick: () => step(-1) }, "Previous frame"), el("button", { type: "button", onclick: () => step(1) }, "Next frame"), slow, time),
-        errBox, el("div", { className: "start" }, el("img", { src: t.image, alt: "Starting image" }), el("span", {}, el("b", {}, "Starting image"), el("br"), "The video starts from this image (its first frame)."))),
+        errBox),
       right),
       el("div", { className: "bar" }, back, el("progress", { max: tasks.length, value: idx }), el("span", { className: "msg" }, `Video ${idx + 1} of ${tasks.length}`), msg, next));
     update(); scrollTo(0, 0);
