@@ -116,7 +116,7 @@
       el("div", { className: "left" },
         el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction), v,
         el("div", { className: "ctl" }, el("button", { type: "button", onclick: () => { v.currentTime = 0; v.play(); } }, "Replay"), el("button", { type: "button", onclick: () => step(-1) }, "Previous frame"), el("button", { type: "button", onclick: () => step(1) }, "Next frame"), slow, time),
-        errBox, el("div", { className: "start" }, el("img", { src: t.image, alt: "Starting image" }), "Starting image")),
+        errBox, el("div", { className: "start" }, el("img", { src: t.image, alt: "Starting image" }), el("span", {}, el("b", {}, "Starting image"), el("br"), "The video starts from this image (its first frame)."))),
       right),
       el("div", { className: "bar" }, back, el("progress", { max: tasks.length, value: idx }), el("span", { className: "msg" }, `Video ${idx + 1} of ${tasks.length}`), msg, next));
     update(); scrollTo(0, 0);
