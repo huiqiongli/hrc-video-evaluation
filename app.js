@@ -2,7 +2,7 @@
 (async () => {
   const C = window.STUDY, app = document.getElementById("app"), q = new URLSearchParams(location.search);
   const pid = q.get("PROLIFIC_PID") || "", study = q.get("STUDY_ID") || "", session = q.get("SESSION_ID") || "";
-  const n = Number(q.get("group")), group = "group_" + String(n).padStart(2, "0"), demo = !C.ENDPOINT;
+  const n = Number(q.get("group")), group = "group_" + String(n).padStart(2, "0"), demo = !C.ENDPOINT || !["PROLIFIC_PID", "STUDY_ID", "SESSION_ID"].some(k => q.has(k));  // 不带评分员编号就是预览
   const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
   const page = (...kids) => { app.replaceChildren(el("section", { className: "page" }, ...kids)); scrollTo(0, 0); };
   const stop = (t, m) => page(el("h1", {}, t), el("p", {}, m));
@@ -22,6 +22,8 @@
     return stop("This link is incomplete", "Please open the study again from Prolific.");
   }
   if (!demo && !(pid && session)) return stop("This link is incomplete", "Please open the study again from Prolific.");
+
+  if (!demo) fetch(C.ENDPOINT.replace(/submit$/, "ping")).catch(() => { });  // 提前唤醒收数据的服务
 
   let tasks, rubric;
   try {
@@ -196,6 +198,7 @@
         S.queue = r.missing.map(k => S.answers[tasks[k - 1].key]).filter(Boolean); save();
         return retry("Some ratings did not arrive. Please try again.");
       }
+      if (!r.code) return page(el("h1", {}, "Thank you"), el("p", {}, "All your ratings have been saved."));  // 还没设置完成码
       const url = "https://app.prolific.com/submissions/complete?cc=" + encodeURIComponent(r.code);
       page(el("h1", {}, "Thank you"), el("p", {}, "All your ratings have been saved. Use the button below to complete the study on Prolific."), el("p", {}, "Completion code: ", el("b", {}, r.code)), el("p", {}, el("a", { href: url }, "Return to Prolific")));
     } catch { retry("Please check your connection and try again. Your ratings are saved in this browser."); }
