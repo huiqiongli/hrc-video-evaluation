@@ -32,7 +32,7 @@
   } catch { return stop("The study could not be loaded", "Please check your connection and reload the page."); }
 
   // ---- 本机进度：关掉网页再打开同一链接可以继续 ----
-  const KEY = `study2:${pid || "preview"}:${session}:${group}`;
+  const KEY = `study3:${pid || "preview"}:${session}:${group}`;
   let S = { i: 0, started: false, answers: {}, queue: [], breaks: [] };
   try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
