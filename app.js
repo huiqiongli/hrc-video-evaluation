@@ -32,7 +32,7 @@
   } catch { return stop("The study could not be loaded", "Please check your connection and reload the page."); }
 
   // ---- 本机进度：关掉网页再打开同一链接可以继续 ----
-  const KEY = `study1:${pid || "preview"}:${session}:${group}`;
+  const KEY = `study2:${pid || "preview"}:${session}:${group}`;
   let S = { i: 0, started: false, answers: {}, queue: [], breaks: [] };
   try { S = Object.assign(S, JSON.parse(localStorage.getItem(KEY) || "{}")); } catch { }
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch { } };
@@ -113,10 +113,17 @@
     return bar;
   }
 
+  function popup(title, [text, ...list], label, then) {
+    const d = el("dialog", { onclose: () => { d.remove(); then(); } }, el("h2", {}, title), el("p", {}, text), list.length ? el("ul", {}, ...list.map(x => el("li", {}, x))) : "", el("button", { className: "main", onclick: () => d.close() }, label));
+    document.body.append(d); d.showModal();
+  }
+
   function show() {
     if (S.i >= tasks.length) return finish();
     if (S.i && S.i % C.BREAK_EVERY === 0 && !S.breaks.includes(S.i)) return rest(() => { S.breaks.push(S.i); save(); show(); });
     const t = tasks[S.i], idx = S.i, a = S.answers[t.key] || {}, scores = { ...(a.scores || {}) };
+    const id = x => x.key.split("|")[0], all = [...new Set(tasks.map(id))], same = tasks.filter(x => id(x) === id(t));  // 同一条指令的视频连在一起
+    const where = `Instruction ${all.indexOf(id(t)) + 1} of ${all.length} · video ${same.indexOf(t) + 1} of ${same.length} for this instruction`;
     let watched = !!a.scores, plays = 0, fails = 0, active = 0, tick = Date.now();
     const timer = setInterval(() => { const now = Date.now(); if (!document.hidden) active += Math.min(now - tick, 2000); tick = now; }, 1000);
 
@@ -150,14 +157,13 @@
     const msg = el("span", { className: "msg", role: "status" });
     const next = el("button", { className: "main", onclick: () => {
       const miss = rubric.dims.filter(c => !scores[c.id]);
-      if (miss.length) { miss.forEach(c => cards[c.id].className = "miss"); cards[miss[0].id].scrollIntoView({ block: "center" }); return warn(`Please score ${miss.map(c => c.id).join(", ")} first`); }
-      if (!watched) { v.className = "need"; v.scrollIntoView({ block: "center" }); return warn("Please play the whole video before you continue"); }
+      if (miss.length) { miss.forEach(c => cards[c.id].className = "miss"); return popup("Some scores are missing", ["Please give a score for:", ...miss.map(c => `${c.id} ${c.name}`)], "OK", () => cards[miss[0].id].scrollIntoView({ block: "center" })); }
+      if (!watched) { v.className = "need"; return popup("You have not watched the whole video", ["Please play the video to the end before you go to the next one."], "Play the video", () => { v.scrollIntoView({ block: "center" }); v.currentTime = 0; v.play(); }); }
       submit(false);
     } }, idx + 1 === tasks.length ? "Finish" : "Next video");
     const back = el("button", { disabled: idx === 0, onclick: () => { leave(); S.i--; save(); show(); } }, "Back");
-    const warn = m => { msg.textContent = m; msg.className = "msg warn"; msg.animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], { duration: 120, iterations: 2 }); };
     function update() {
-      msg.className = "msg"; if (watched) v.className = "";
+      if (watched) v.className = "";
       const left = rubric.dims.filter(c => !scores[c.id]).length;
       msg.textContent = !watched ? "Watch the whole video first" : left ? `${left} of 9 scores left` : "Ready"; next.classList.toggle("wait", !watched || left > 0);
     }
@@ -168,7 +174,7 @@
     }
     const work = el("div", { className: "work" },
       el("div", { className: "left" },
-        el("div", { className: "instr" }, el("small", {}, "Instruction"), t.instruction),
+        el("div", { className: "instr" }, el("small", {}, where), t.instruction),
         el("p", { className: "cap" }, "Starting image", el("span", {}, "First frame of the video")),
         el("div", { className: "start" }, el("img", { src: t.image, alt: "Starting image" })),
         el("p", { className: "cap" }, "Video to rate"), v,
