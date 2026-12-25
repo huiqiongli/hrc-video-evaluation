@@ -71,17 +71,18 @@
   const cut = blocks.findIndex(b => b.num);
 
   function intro() {
-    const again = S.started, begin = t => el("button", { className: "main", onclick: () => { S.started = true; save(); show(); } }, t);
+    const scenes = new Set(tasks.map(x => x.key.split("|")[0])).size, again = S.started, begin = t => el("button", { className: "main", onclick: () => { S.started = true; save(); show(); } }, t);
     const fact = (a, b) => el("div", {}, el("b", {}, a), el("span", {}, b));
     const facts = el("div", { className: "facts" }, fact(String(tasks.length), "videos"), fact("5 s", "each, no sound"), fact("9", "scores per video"), fact(C.MINUTES, "in total, with breaks"));
     app.replaceChildren(el("div", { className: "home" },
-      hero(facts, again ? el("p", { className: "go" }, begin("Continue"), el("span", {}, `${Math.min(S.i, tasks.length)} of ${tasks.length} videos rated`)) : el("p", { className: "go" }, el("a", { className: "main", href: "#how" }, "Read the guide first"))),
+      hero(facts, el("p", { className: "go" }, el("a", { className: "main", href: "#how" }, "Read the guide first"))),
       el("section", { className: "how", id: "how" },
         el("div", { className: "cols" },
-          el("div", {}, el("h2", {}, "Task introduction"), ...blocks.slice(0, cut).map(block)),
+          el("div", {}, el("h2", {}, "Task introduction"), ...blocks.slice(0, cut).map(block),
+            el("p", {}, `The ${tasks.length} videos cover ${scenes} different task scenarios, with ${tasks.length / scenes} videos for each scenario. The videos of one scenario share the same instruction and starting image, and are shown one after another.`)),
           el("div", {}, el("h2", {}, "Task steps"), ...blocks.slice(cut).map(block)))),
       el("section", {}, el("h2", {}, "Scoring guide"), el("p", { className: "sub" }, "The same guide is shown next to every video, so you do not need to memorize it."), guide()),
-      ...(again ? [] : [el("footer", {}, begin("I have read the guide. Start"))])));
+      el("footer", {}, begin(again ? "Continue" : "I have read the guide. Start"), again ? el("span", {}, `${Math.min(S.i, tasks.length)} of ${tasks.length} videos rated`) : "")));
     scrollTo(0, 0);
   }
 
@@ -123,7 +124,7 @@
     if (S.i && S.i % C.BREAK_EVERY === 0 && !S.breaks.includes(S.i)) return rest(() => { S.breaks.push(S.i); save(); show(); });
     const t = tasks[S.i], idx = S.i, a = S.answers[t.key] || {}, scores = { ...(a.scores || {}) };
     const id = x => x.key.split("|")[0], all = [...new Set(tasks.map(id))], same = tasks.filter(x => id(x) === id(t));  // 同一条指令的视频连在一起
-    const where = `Instruction ${all.indexOf(id(t)) + 1} of ${all.length} · video ${same.indexOf(t) + 1} of ${same.length} for this instruction`;
+    const where = `Scenario ${all.indexOf(id(t)) + 1} of ${all.length} · video ${same.indexOf(t) + 1} of ${same.length} · Instruction`;
     let watched = !!a.scores, plays = 0, fails = 0, active = 0, tick = Date.now();
     const timer = setInterval(() => { const now = Date.now(); if (!document.hidden) active += Math.min(now - tick, 2000); tick = now; }, 1000);
 
