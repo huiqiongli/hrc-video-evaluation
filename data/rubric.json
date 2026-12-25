@@ -3,7 +3,7 @@
  "dims": [
   {
    "id": "1.1",
-   "name": "Frame Fidelity",
+   "name": "Image Quality",
    "group": "1 Visual and Temporal Quality",
    "scope": [
     "Single-frame image quality: blur, noise, distortion, color blocks.",
