@@ -125,7 +125,9 @@
     const time = el("span", { className: "time" }), errBox = el("div");
     const step = d => { v.pause(); v.currentTime = Math.min(Math.max(0, v.currentTime + d / t.fps), v.duration || 0); };
     const slow = el("button", { type: "button", onclick: () => { const s = v.playbackRate === 1; v.playbackRate = s ? .5 : 1; slow.setAttribute("aria-pressed", s); } }, "Half speed"); slow.setAttribute("aria-pressed", "false");
-    v.ontimeupdate = v.onseeked = v.onloadedmetadata = () => { time.textContent = `${v.currentTime.toFixed(2)} / ${(v.duration || 0).toFixed(2)} s`; };
+    // 播放过的片段加起来够 90% 就算看完，不要求停在最后一帧
+    const seen = () => { let n = 0; for (let k = 0; k < v.played.length; k++) n += v.played.end(k) - v.played.start(k); if (!watched && v.duration && n >= v.duration * .9) { watched = true; update(); } };
+    v.ontimeupdate = v.onseeked = v.onloadedmetadata = () => { seen(); time.textContent = `${v.currentTime.toFixed(2)} / ${(v.duration || 0).toFixed(2)} s`; };
     v.onended = () => { plays++; watched = true; update(); };
     v.onerror = () => {
       fails++;
@@ -145,17 +147,19 @@
       if (scores[c.id]) f.className = "done";
       cards[c.id] = f; right.append(f);
     }
-    const msg = el("span", { className: "msg" });
+    const msg = el("span", { className: "msg", role: "status" });
     const next = el("button", { className: "main", onclick: () => {
       const miss = rubric.dims.filter(c => !scores[c.id]);
-      if (miss.length) { miss.forEach(c => cards[c.id].className = "miss"); return cards[miss[0].id].scrollIntoView({ block: "center" }); }
-      if (!watched) { v.scrollIntoView({ block: "center" }); return; }
+      if (miss.length) { miss.forEach(c => cards[c.id].className = "miss"); cards[miss[0].id].scrollIntoView({ block: "center" }); return warn(`Please score ${miss.map(c => c.id).join(", ")} first`); }
+      if (!watched) { v.className = "need"; v.scrollIntoView({ block: "center" }); return warn("Please play the whole video before you continue"); }
       submit(false);
     } }, idx + 1 === tasks.length ? "Finish" : "Next video");
     const back = el("button", { disabled: idx === 0, onclick: () => { leave(); S.i--; save(); show(); } }, "Back");
+    const warn = m => { msg.textContent = m; msg.className = "msg warn"; msg.animate([{ transform: "translateX(-6px)" }, { transform: "translateX(6px)" }, { transform: "none" }], { duration: 120, iterations: 2 }); };
     function update() {
+      msg.className = "msg"; if (watched) v.className = "";
       const left = rubric.dims.filter(c => !scores[c.id]).length;
-      msg.textContent = !watched ? "Watch the whole video first" : left ? `${left} of 9 scores left` : "Ready";
+      msg.textContent = !watched ? "Watch the whole video first" : left ? `${left} of 9 scores left` : "Ready"; next.classList.toggle("wait", !watched || left > 0);
     }
     const leave = () => { clearInterval(timer); v.pause(); v.onerror = null; v.removeAttribute("src"); v.load(); };
     function submit(skipped) {
